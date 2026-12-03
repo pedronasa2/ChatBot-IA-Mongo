@@ -1,4 +1,9 @@
 painel:
+  grafo:
+    uri: ${NEO4J_URI:bolt://127.0.0.1:7687}
+    usuario: ${NEO4J_USER:neo4j}
+    senha: ${NEO4J_PASSWORD:}
+    banco: ${NEO4J_DATABASE:neo4j}
   uso:
     bloom-habilitado: ${BLOOM_LOGIN_ENABLED:false}
   integracao:

@@ -196,6 +196,28 @@ class BaseIntegrationTest {
         mvc.perform(get(rota).cookie(session)).andExpect(status().isForbidden());
     }
 
+    @Test
+    @EnabledIfEnvironmentVariable(named = "TESTAR_NEO4J", matches = "true")
+    void consultaEmpresasPorCategoriaNoNeo4j() throws Exception {
+        var rota = "/api/superusuario/empresas-por-categoria";
+        mvc.perform(get(rota).cookie(master).param("categoriaId", "demo-preventiva"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].empresa").value("Auto Center Sul (Demo)"))
+                .andExpect(jsonPath("$[0].servico").value("Troca de óleo"))
+                .andExpect(jsonPath("$[2].empresa").value("Oficina Aurora (Demo)"));
+        mvc.perform(get(rota).cookie(master).param("categoriaId", "demo-categoria-inexistente"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(rota).cookie(master).param("categoriaId", " "))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(rota).cookie(session).param("categoriaId", "demo-preventiva"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['" + rota + "'].get").exists());
+    }
+
     private Cookie login(String email) throws Exception {
         return mvc.perform(
                         post("/api/auth/login")

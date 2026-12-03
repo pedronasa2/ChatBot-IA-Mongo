@@ -1,5 +1,13 @@
 # Somente desenvolvimento local. MongoDB sem autenticação, acessível só via loopback.
 services:
+  neo4j:
+    image: neo4j:5.26
+    profiles: [grafo]
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-atendeflow-local}
+      NEO4J_dbms_usage__report_enabled: "false"
+    ports: ["127.0.0.1:7474:7474", "127.0.0.1:7687:7687"]
+    volumes: ["neo4j_data:/data"]
   redis:
     image: redis:8.0
     command: ["redis-server", "--appendonly", "yes"]
@@ -24,3 +32,4 @@ services:
 volumes:
   mongo_data:
   redis_data:
+  neo4j_data:
