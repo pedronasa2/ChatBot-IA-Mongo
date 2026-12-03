@@ -12,7 +12,7 @@ Cada mensagem registra somente `_id`, `empresaId` e `enviadoEm`. O cabeçalho `I
 
 Métricas usam agregação com `$dateTrunc` e contagem de documentos. O gráfico aceita empresa, início inclusivo, fim exclusivo e agrupamento por minuto/hora/dia. A empresa selecionada determina o fuso do agrupamento; consultas globais usam UTC. Intervalos vazios são preenchidos com zero. Totais gerais e últimas 24 horas continuam tendo suas próprias janelas, independentes do período do gráfico.
 
-Sessões permanecem em coleção técnica `sessions`, sem expiração por inatividade; logout invalida a sessão. Não foram alterados o conversor nem o formato das sessões existentes. Inclua sessões nos backups.
+O Spring Session guarda as sessões no Redis, com o prefixo `atendeflow:sessions` e com prazo padrão de oito horas de inatividade. O logout remove a sessão do Redis. A coleção `sessions` do MongoDB pode permanecer com registros antigos. Após a mudança, faça login novamente para criar uma sessão no Redis.
 
 ## Migração
 

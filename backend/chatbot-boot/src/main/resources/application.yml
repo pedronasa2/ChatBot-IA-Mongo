@@ -19,14 +19,16 @@ spring:
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27027/painel_mongo?replicaSet=rs0&directConnection=true&uuidRepresentation=standard}
   session:
-    timeout: -1s
+    timeout: ${SESSION_TIMEOUT:8h}
+    data:
+      redis:
+        namespace: atendeflow:sessions
 server:
   error:
     include-message: never
     include-stacktrace: never
   servlet:
     session:
-      timeout: -1s
       cookie:
         max-age: 2147483647s
         http-only: true

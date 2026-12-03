@@ -1,6 +1,7 @@
 package br.com.painel.superusuario.service;
 
 import br.com.painel.core.model.exception.*;
+import br.com.painel.empresas.model.vo.TotalEmpresasPorEstadoBot;
 import br.com.painel.empresas.repository.EmpresaRepository;
 import br.com.painel.superusuario.model.vo.ResumoMetricas;
 import br.com.painel.superusuario.model.vo.SituacaoEquipeEmpresa;
@@ -23,6 +24,10 @@ public class MetricasAtendimentoService {
             MetricasAtendimentoRepository metricas, EmpresaRepository empresas) {
         this.metricas = metricas;
         this.empresas = empresas;
+    }
+
+    public List<TotalEmpresasPorEstadoBot> contarEmpresasPorEstadoBot() {
+        return empresas.contarEmpresasPorEstadoBot();
     }
 
     public long contarFuncionariosPorNome(String nomeEmpresa) {

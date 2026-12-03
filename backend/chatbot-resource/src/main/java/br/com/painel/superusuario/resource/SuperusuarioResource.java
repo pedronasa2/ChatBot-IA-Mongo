@@ -1,6 +1,7 @@
 package br.com.painel.superusuario.resource;
 
 import br.com.painel.core.service.security.AcessoSuperusuario;
+import br.com.painel.empresas.model.vo.TotalEmpresasPorEstadoBot;
 import br.com.painel.superusuario.model.ConfiguracaoSistema;
 import br.com.painel.superusuario.model.vo.*;
 import br.com.painel.superusuario.service.*;
@@ -67,6 +68,12 @@ public class SuperusuarioResource {
             @RequestParam(required = false) UUID empresaId) {
         acesso.exigir(usuario);
         return metricas.consultar(de, ate, intervalo, empresaId);
+    }
+
+    @GetMapping("/metricas/empresas-por-estado-bot")
+    public List<TotalEmpresasPorEstadoBot> contarEmpresasPorEstadoBot(Principal usuario) {
+        acesso.exigir(usuario);
+        return metricas.contarEmpresasPorEstadoBot();
     }
 
     @GetMapping("/metricas/funcionarios-empresa")

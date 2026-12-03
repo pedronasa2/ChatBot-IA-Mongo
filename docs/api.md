@@ -48,7 +48,7 @@ A consulta de métricas aceita `empresaId`, `de`, `ate` (ISO-8601) e `intervalo`
 
 A resposta traz `volume: [{inicio, mensagens}]`, `fusoHorario`, `porEmpresa`, totais de mensagens, último minuto, últimas 24 horas, empresas e usuários ativos, última mensagem e instante de atualização. Não há métricas de recebimentos ou erros. O período filtra o gráfico; os cartões e a tabela mantêm os totais e janelas indicados em seus rótulos.
 
-Falhas tratadas retornam `{mensagem}`. Sessão ausente retorna 401; CSRF inválido ou privilégio insuficiente retorna 403; empresa fora do acesso retorna 404. Cookie SESSION permanece HttpOnly, SameSite=Lax e Secure em produção, sem expiração por inatividade. Renove CSRF depois de login/logout.
+Falhas tratadas retornam `{mensagem}`. Sessão ausente retorna 401; CSRF inválido ou privilégio insuficiente retorna 403; empresa fora do acesso retorna 404. O cookie SESSION é HttpOnly, SameSite=Lax e Secure em produção. O Spring Session guarda no Redis a sessão associada ao identificador do cookie, com prazo padrão de oito horas de inatividade, configurável com `SESSION_TIMEOUT`. Renove CSRF depois de login/logout.
 
 ## Relatórios por agregação
 
@@ -59,6 +59,7 @@ As consultas exigem sessão de superusuário e aparecem no Swagger.
 | `/api/superusuario/metricas/mensagens-semana?nomeEmpresa=Oficina%20Aurora%20%28Teste%29` | Retorna `{totalMensagens}` para o nome informado, desde segunda-feira à meia-noite no horário de São Paulo até agora. Retorna zero quando não há resultados. | Parte de `empresas` e usa `$match` pelo nome, `$lookup` dos eventos, `$unwind`, `$match` pela data e `$count`. |
 | `/api/superusuario/metricas/situacao-equipes` | Mostra total de funcionários, ativos e inativos por empresa, inclusive empresas sem funcionários. | Parte de `empresas`, associa funcionários com `$lookup` e calcula as contagens por documento com `$filter`, `$size` e `$subtract`. |
 | `/api/superusuario/metricas/funcionarios-empresa?nomeEmpresa=Oficina%20Aurora%20%28Teste%29` | Retorna `{totalFuncionarios}` com os usuários de perfil `USUARIO`, ativos e inativos, vinculados às empresas com o nome exato informado. Retorna zero quando não há resultados. | Parte de `empresas`, filtra nome com `$match`, busca usuários com `$lookup`, aplica `$unwind`, filtra perfil com `$match` e conta com `$count`. |
+| `/api/superusuario/metricas/empresas-por-estado-bot` | Retorna o total de empresas em cada estado do bot presente nos dados. `bot.ativo: true` equivale a `ATIVO`. Os demais casos entram em `PAUSADO`. | Usa `$sortByCount` para agrupar por estado, contar e ordenar do maior total para o menor. Usa `$project` para nomear os campos da resposta. |
 
 ## Histórico de logins com Bloom Filter
 
@@ -67,7 +68,7 @@ O Redis usa uma chave fixa, `atendeflow:uso:logins`, sem expiração automática
 - `GET /api/superusuario/metricas/login-registrado?email=ana%40example.test` usa `BF.EXISTS` e retorna `possivelmenteFezLogin`. O valor `true` indica presença provável. O valor `false` indica que o e-mail não foi registrado no filtro atual.
 - `GET /api/superusuario/metricas/usuarios-unicos` usa `BF.CARD` e retorna `usuariosUnicosEstimados` desde o início da coleta. Logins repetidos contam uma vez. Falsos positivos podem deixar a estimativa abaixo do total real.
 
-As duas rotas exigem sessão de superusuário e retornam 503 quando a coleta está desativada ou o Redis está indisponível. A validação de login continua no MongoDB.
+As duas rotas exigem sessão de superusuário e retornam 503 quando a coleta está desativada. O Redis também armazena as sessões usadas para acessar essas rotas.
 
 O Compose local inicia o Redis 8 na porta 6379. Use `REDIS_URL` para conectar a outra instância com suporte a Bloom e `BLOOM_LOGIN_ENABLED` para controlar a coleta, habilitada por padrão no perfil local.
 
@@ -77,3 +78,10 @@ Para rodar o teste de integração com Redis local, suba o serviço e execute:
 docker compose -p chatbot-mongo-local -f infra/compose.local.yml up -d redis
 TESTAR_REDIS_BLOOM=true mvn -f backend/pom.xml test
 ```
+
+
+## Sessões no Redis
+
+O login valida o usuário no MongoDB. Depois da autenticação, o Spring Session grava a sessão no Redis com o prefixo `atendeflow:sessions`. Nas requisições seguintes, o Spring usa o cookie `SESSION` para buscar essa sessão. O logout invalida o registro no Redis.
+
+As permissões de empresa e de superusuário consultam o cadastro atual no MongoDB. O Redis precisa estar disponível para ler e gravar sessões. Ao trocar do MongoDB para o Redis, as sessões existentes no MongoDB exigem novo login.

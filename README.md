@@ -109,7 +109,7 @@ O script usa `MONGODB_URI`, `infra/.env` ou a configuração local do projeto, a
 
 ## Banco e desenvolvimento
 
-Requer Java 25 LTS, Maven, Node 26.10 e MongoDB **replica set**. Transações protegem operações que envolvem vários documentos, como criação de empresa com usuário e migração. Um MongoDB standalone não basta. Um replica set de um membro atende ao teste, mas não oferece alta disponibilidade.
+Requer Java 25 LTS, Maven, Node 26.10, MongoDB **replica set** e Redis 8 para as sessões de login. Transações protegem operações que envolvem vários documentos, como criação de empresa com usuário e migração. Um MongoDB standalone não basta. Um replica set de um membro atende ao teste, mas não oferece alta disponibilidade.
 
 ```bash
 export JAVA_HOME=/caminho/do/seu/jdk-25
@@ -123,7 +123,7 @@ npm ci
 npm start -- --port 4207 --proxy-config proxy.e2e.json
 ```
 
-O banco local usa somente `127.0.0.1:27027`; o backend usa 8087. O provisionamento interativo cria o primeiro superusuário e empresa, com bot pausado. Não existe senha padrão nem autocadastro. O banco deve estar vazio. Não execute contra o banco de outro sistema.
+O Compose local inicia o MongoDB em `127.0.0.1:27027` e o Redis em `127.0.0.1:6379`; o backend usa 8087. O provisionamento interativo cria o primeiro superusuário e empresa, com bot pausado. Não existe senha padrão nem autocadastro. O banco deve estar vazio. Não execute contra o banco de outro sistema.
 
 A imagem local padrão é MongoDB 8.0. Em kernels incompatíveis com MongoDB 8, como o encontrado nesta máquina, o ambiente de testes foi validado com `MONGO_IMAGE=mongo:7.0 bash infra/start-mongo-local.sh`. Escolha a versão antes de criar o volume: não faça downgrade de um volume já usado por outra versão principal. Consulte a [matriz oficial de compatibilidade do kernel](https://jira.mongodb.org/browse/SERVER-125742).
 
@@ -166,7 +166,7 @@ npx playwright install chromium
 cd .. && bash infra/test-browser.sh
 ```
 
-Os testes usam banco aleatório exclusivo no MongoDB local em 27027, sem credenciais de produção. Backend e testes de navegador removem seus bancos ao finalizar normalmente. Não chamam IA, Chatwoot ou n8n. Os testes de navegador usam a aplicação unificada na porta 8087; defina `E2E_BACKEND_PORT=18087` se sua aplicação local já estiver aberta.
+Os testes usam um banco exclusivo no MongoDB local em 27027 e o Redis local em 6379, sem credenciais de produção. Backend e testes de navegador removem seus bancos ao finalizar normalmente. Não chamam IA, Chatwoot ou n8n. Os testes de navegador usam a aplicação unificada na porta 8087; defina `E2E_BACKEND_PORT=18087` se sua aplicação local já estiver aberta.
 
 ## Limites desta versão
 

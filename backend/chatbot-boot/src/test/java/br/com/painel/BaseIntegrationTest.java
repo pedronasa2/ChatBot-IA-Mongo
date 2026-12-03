@@ -24,6 +24,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.*;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
@@ -56,13 +57,19 @@ class BaseIntegrationTest {
     @DynamicPropertySource
     static void db(DynamicPropertyRegistry r) {
         r.add("spring.mongodb.uri", () -> MongoFixture.URI);
+        r.add("spring.session.timeout", () -> "8h");
+        r.add("spring.session.data.redis.namespace", () -> MongoFixture.DATABASE + ":sessions");
         r.add("server.servlet.session.cookie.secure", () -> false);
         r.add("painel.integracao.token-metricas", () -> "token-teste");
     }
 
     @AfterAll
-    static void limpar(@Autowired MongoTemplate mongo) {
+    static void limpar(@Autowired MongoTemplate mongo, @Autowired StringRedisTemplate redis) {
         mongo.getDb().drop();
+        var chaves = redis.keys(MongoFixture.DATABASE + ":sessions:*");
+        if (chaves != null && !chaves.isEmpty()) {
+            redis.delete(chaves);
+        }
     }
 
     @BeforeEach
@@ -136,6 +143,23 @@ class BaseIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get(rota).param("nomeEmpresa", "Oficina Aurora (Teste)"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void contaEmpresasPorEstadoDoBot() throws Exception {
+        mongo.updateFirst(consultaPor("_id", own), new Update().set("bot.ativo", true), "empresas");
+        mongo.updateFirst(consultaPor("_id", other), new Update().set("bot.ativo", false), "empresas");
+        mongo.insert(new Document("_id", UUID.randomUUID()).append("nome", "Empresa sem bot"), "empresas");
+
+        var rota = "/api/superusuario/metricas/empresas-por-estado-bot";
+        mvc.perform(get(rota).cookie(master))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].estadoBot").value("PAUSADO"))
+                .andExpect(jsonPath("$[0].totalEmpresas").value(2))
+                .andExpect(jsonPath("$[1].estadoBot").value("ATIVO"))
+                .andExpect(jsonPath("$[1].totalEmpresas").value(1));
+        mvc.perform(get(rota).cookie(session)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -290,19 +314,21 @@ class BaseIntegrationTest {
     }
 
     @Test
-    void csrfLogoutESessaoPermanente() throws Exception {
+    void csrfLogoutESessaoNoRedis(@Autowired StringRedisTemplate redis) throws Exception {
         mvc.perform(
                         put("/api/empresas/" + own)
                                 .cookie(session)
                                 .contentType("application/json")
                                 .content(json(dadosEmpresa(0))))
                 .andExpect(status().isForbidden());
-        var sessions = mongo.find(new Query(), Document.class, "sessions");
-        assertThat(sessions).isNotEmpty();
-        assertThat(sessions).allSatisfy(s -> assertThat(s.get("expireAt")).isNull());
+        var id = new String(Base64.getDecoder().decode(session.getValue()), java.nio.charset.StandardCharsets.UTF_8);
+        var chave = MongoFixture.DATABASE + ":sessions:sessions:" + id;
+        assertThat(redis.getExpire(chave)).isBetween(7201L, 28800L);
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout").cookie(session).with(csrf()))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+        assertThat(redis.hasKey(chave)).isFalse();
     }
 
     @Test

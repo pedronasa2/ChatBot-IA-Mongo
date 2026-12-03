@@ -1,9 +1,17 @@
 services:
+  redis:
+    image: redis:8.0
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis_data:/data"]
+    restart: unless-stopped
   backend:
+    depends_on: [redis]
     ports: ["127.0.0.1:${PANEL_PORT:-4208}:8080"]
     build: ..
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-8h}
       MONGODB_URI: ${MONGODB_URI:?Preencha MONGODB_URI com o banco dedicado MongoDB}
       METRICS_INGESTION_TOKEN: ${METRICS_INGESTION_TOKEN:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
@@ -16,3 +24,6 @@ services:
     stdin_open: true
     tty: true
     command: ["--spring.profiles.active=provision", "--spring.main.web-application-type=none"]
+
+volumes:
+  redis_data:
