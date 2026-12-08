@@ -81,3 +81,28 @@ Inicie o backend com `NEO4J_PASSWORD=atendeflow-local`. Esse valor corresponde a
 No [Swagger local](http://localhost:8087/swagger-ui/index.html), entre como superusuário. Execute `GET /api/superusuario/empresas-por-categoria` com `categoriaId=demo-preventiva`. A resposta tem as mesmas três ofertas da consulta acima, com os campos `empresa` e `servico`.
 
 O teste de integração exercita a consulta com dados reais do Neo4j, categoria sem ofertas, ID em branco, acesso de usuário comum e presença da rota no OpenAPI. Com os dados de demonstração carregados, defina `TESTAR_NEO4J=true` para incluir o teste na execução do Maven.
+
+## Recomendação de serviços com o Neo4j
+
+A empresa pode descobrir serviços que ainda não oferece a partir do que outras empresas parecidas já oferecem. O grafo tem três tipos de vértice (`Empresa`, `Servico` e `Categoria`) e dois tipos de relacionamento (`OFERECE` e `PERTENCE_A`). A recomendação segue este caminho.
+
+```text
+Empresa de origem -OFERECE-> Serviço em comum <-OFERECE- Empresa vizinha
+Empresa vizinha -OFERECE-> Serviço recomendado -PERTENCE_A-> Categoria
+```
+
+1. O Neo4j encontra empresas vizinhas que oferecem pelo menos um serviço em comum com a empresa consultada.
+2. Para cada vizinha, divide a quantidade de serviços em comum pelo total de serviços dos dois catálogos, contando cada serviço uma única vez. Essa é a **similaridade de Jaccard**. Se as duas empresas têm um serviço em comum e quatro serviços distintos ao todo, a similaridade é `1 / 4 = 0,25`. [Similaridade no Neo4j](https://neo4j.com/docs/graph-data-science/current/algorithms/node-similarity/)
+3. O Neo4j procura serviços das vizinhas que a empresa consultada ainda não oferece. Para cada sugestão, soma a similaridade das vizinhas que oferecem aquele serviço. A API devolve até dez sugestões, ordenadas pela pontuação, com a categoria e os nomes das empresas que sustentam cada sugestão.
+
+Com os dados de demonstração, a Oficina Aurora recebe **Troca de bateria** em primeiro lugar. Auto Center Sul contribui com `0,25` e Oficina Via Norte com `0,20`. A pontuação de Troca de bateria fica em `0,45`. **Reparo de alternador** aparece depois com `0,20`, pois só Oficina Via Norte oferece esse serviço. A pontuação serve para ordenar as sugestões e pode passar de 1 quando várias empresas contribuem.
+
+| Arquivo e linha | O que faz |
+| --- | --- |
+| [grafo-neo4j.cypher, linha 45](grafo-neo4j.cypher#L45) | Adiciona empresas, serviços e vínculos para demonstrar a recomendação. |
+| [GrafoEmpresasRepository.java, linha 46](../backend/chatbot-repository/src/main/java/br/com/painel/empresas/repository/GrafoEmpresasRepository.java#L46) | Percorre o grafo, calcula a similaridade e ordena as sugestões. |
+| [GrafoEmpresasService.java, linha 29](../backend/chatbot-service/src/main/java/br/com/painel/empresas/service/GrafoEmpresasService.java#L29) | Valida o ID da empresa antes de chamar o repositório. |
+| [GrafoEmpresasResource.java, linha 44](../backend/chatbot-resource/src/main/java/br/com/painel/superusuario/resource/GrafoEmpresasResource.java#L44) | Expõe a consulta para superusuários no Swagger. |
+| [BaseIntegrationTest.java, linha 247](../backend/chatbot-boot/src/test/java/br/com/painel/BaseIntegrationTest.java#L247) | Verifica a ordem das sugestões, as pontuações, as empresas vizinhas e a documentação da rota. |
+
+Para demonstrar, execute novamente o script de dados conforme os comandos da seção anterior. No Swagger, entre como superusuário e execute `GET /api/superusuario/servicos-recomendados` com `empresaId=demo-oficina-aurora`. A recomendação usa os dados cadastrados no grafo de demonstração. Uma empresa fora do grafo ou sem vizinhos retorna uma lista vazia.

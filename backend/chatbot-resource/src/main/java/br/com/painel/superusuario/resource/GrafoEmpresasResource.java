@@ -2,6 +2,7 @@ package br.com.painel.superusuario.resource;
 
 import br.com.painel.core.service.security.AcessoSuperusuario;
 import br.com.painel.empresas.model.vo.OfertaPorCategoria;
+import br.com.painel.empresas.model.vo.RecomendacaoServico;
 import br.com.painel.empresas.service.GrafoEmpresasService;
 
 
@@ -35,6 +36,17 @@ public class GrafoEmpresasResource {
         acesso.exigir(usuario);
         try {
             return grafo.buscarPorCategoria(categoriaId);
+        } catch (ServiceUnavailableException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Neo4j indisponível.", e);
+        }
+    }
+
+    @GetMapping("/servicos-recomendados")
+    public List<RecomendacaoServico> recomendarServicos(
+            Principal usuario, @RequestParam String empresaId) {
+        acesso.exigir(usuario);
+        try {
+            return grafo.recomendarServicos(empresaId);
         } catch (ServiceUnavailableException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Neo4j indisponível.", e);
         }

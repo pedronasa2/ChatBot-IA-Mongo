@@ -242,6 +242,30 @@ class BaseIntegrationTest {
                 .andExpect(jsonPath("$.paths['" + rota + "'].get").exists());
     }
 
+    @Test
+    @EnabledIfEnvironmentVariable(named = "TESTAR_NEO4J", matches = "true")
+    void recomendaServicosPelosVizinhosDoGrafo() throws Exception {
+        var rota = "/api/superusuario/servicos-recomendados";
+        mvc.perform(get(rota).cookie(master).param("empresaId", "demo-oficina-aurora"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].servico").value("Troca de bateria"))
+                .andExpect(jsonPath("$[0].categoria").value("Elétrica automotiva"))
+                .andExpect(jsonPath("$[0].pontuacao").value(0.45))
+                .andExpect(jsonPath("$[0].empresasSemelhantes[0]").value("Auto Center Sul (Demo)"))
+                .andExpect(jsonPath("$[0].empresasSemelhantes[1]").value("Oficina Via Norte (Demo)"))
+                .andExpect(jsonPath("$[1].servico").value("Reparo de alternador"))
+                .andExpect(jsonPath("$[1].pontuacao").value(0.20));
+        mvc.perform(get(rota).cookie(master).param("empresaId", "demo-clinica-ipe"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(rota).cookie(session).param("empresaId", "demo-oficina-aurora"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['" + rota + "'].get").exists());
+    }
+
     private Cookie login(String email) throws Exception {
         return mvc.perform(
                         post("/api/auth/login")
